@@ -1613,21 +1613,30 @@ def _cmd_nestboot(args: argparse.Namespace) -> None:
 
     # GeneSPIDER's NestBoot LSCO (rawZeta = 1) cuts |coefficient| <= zeta on Y
     # rescaled to [-1, 1] over the whole matrix, so a zeta grid means the same
-    # sparsities on any data scale.
+    # sparsities on any data scale. RidgeCO uses that same cutoff.
     # As in GeneSPIDER's Glmnet, zeta is the penalty: one fit per zeta, no cutoff.
     # --zeta-cutoff runs lasso and elastic net like LSCO instead.
+    # An empty LASSO no longer drops the zeta axis: penalty_path always returns
+    # one slice per zeta, including an all-zero slice.
     zeta_cutoff = bool(getattr(args, "zeta_cutoff", False))
     l1 = {"lasso": 1.0, "elastic_net": 0.5}.get(method_name)
     l1_ratio = l1 if zeta is not None and not zeta_cutoff else None
-    rescale = zeta is not None and (method_name == "lsco" or zeta_cutoff)
+    no_design = bool(getattr(args, "no_design", False))
+    # --no-design keeps the old expression-only ridge. Otherwise ridge is RidgeCO.
+    use_ridgeco = method_name == "ridge" and not no_design
+    rescale = zeta is not None and (method_name == "lsco" or zeta_cutoff or use_ridgeco)
     y_lo, y_hi = float(matrix.min()), float(matrix.max())
-    if rescale:
+    if rescale and not use_ridgeco:
         console.print(f"  [{DIM}]{method_name} cutoff |coef| ≤ zeta, with Y rescaled to [-1, 1][/]")
+    if use_ridgeco and zeta is not None:
+        console.print(
+            f"  [{DIM}]RidgeCO: ridge of P on Y, cutoff |coef| ≤ zeta, "
+            f"Y rescaled to [-1, 1][/]"
+        )
     if l1 is not None:
         from methods.lasso import penalty_path
     if l1_ratio is not None:
         console.print(f"  [{DIM}]{method_name} penalty = zeta, one fit per zeta[/]")
-    no_design = bool(getattr(args, "no_design", False))
     if no_design:
         console.print(f"  [{DIM}]Fit to expression alone; the design only groups bootstraps[/]")
     alpha = getattr(args, "alpha", None)
@@ -1640,16 +1649,38 @@ def _cmd_nestboot(args: argparse.Namespace) -> None:
         """Run sparselink method on a pyGS Data object."""
         Y = dataset.data.Y  # type: ignore[union-attr]
         if rescale:
-            Y = 2 * (Y - y_lo) / (y_hi - y_lo) - 1
-        X = Y.T  # sparselink expects (samples × features)
-        P_mat = dataset.data.P  # type: ignore[union-attr]
-        fit_P = None if P_mat is None or no_design else design_targets(method_name, P_mat.T)
-        if l1_ratio is not None:
-            return penalty_path(X, X if fit_P is None else fit_P, zeta, l1_ratio)
-        if l1 is not None:
-            adj = penalty_path(X, X if fit_P is None else fit_P, single, l1)[:, :, 0]
+            span = y_hi - y_lo
+            if use_ridgeco and span == 0:
+                Y = np.asarray(Y, dtype=float)
+            else:
+                Y = 2 * (Y - y_lo) / span - 1
+        if use_ridgeco:
+            # Self-regression of Y is symmetric, so both directions of every
+            # link survive together. ridgeco regresses the perturbation on Y.
+            from methods.ridge import RidgeCO
+
+            saved = dataset.data.Y
+            dataset.data.Y = np.asarray(Y, dtype=float)
+            try:
+                penalties = zeta if zeta is not None else np.logspace(-4, 0, 16)
+                weights, _used = RidgeCO(
+                    dataset, threshold_range=zeta, penalties=penalties
+                )
+            finally:
+                dataset.data.Y = saved
+            if zeta is not None:
+                return np.asarray(weights, dtype=float)
+            adj = np.asarray(weights, dtype=float)
         else:
-            adj = method_cls(**fit_kwargs).fit(X, fit_P).adjacency_matrix
+            X = Y.T  # sparselink expects (samples × features)
+            P_mat = dataset.data.P  # type: ignore[union-attr]
+            fit_P = None if P_mat is None or no_design else design_targets(method_name, P_mat.T)
+            if l1_ratio is not None:
+                return penalty_path(X, X if fit_P is None else fit_P, zeta, l1_ratio)
+            if l1 is not None:
+                adj = penalty_path(X, X if fit_P is None else fit_P, single, l1)[:, :, 0]
+            else:
+                adj = method_cls(**fit_kwargs).fit(X, fit_P).adjacency_matrix
         # A dense fit is scored by which links pass each cutoff. --zeta supplies
         # those cutoffs; otherwise use a short quantile sweep.
         scores = np.abs(adj)
@@ -2882,7 +2913,8 @@ def main() -> None:
         "--zeta",
         default=None,
         help=(
-            "Sparsity grid: the penalty for lasso and elastic_net, a cutoff on |coefficient| for other methods. "
+            "Sparsity grid: the penalty for lasso and elastic_net, "
+            "a cutoff on |coefficient| for RidgeCO, LSCO and other methods. "
             "-4:0:41 is logspace from 1e-4 to 1 with 41 steps. A comma list is used as written"
         ),
     )
