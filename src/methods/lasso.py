@@ -1,10 +1,10 @@
 """LASSO network inference — delegates to sparselink."""
 
 import numpy as np
-
-from datastruct.Dataset import Dataset
-from bio.io import design_targets
 from sparselink import get_method
+
+from bio.io import design_targets
+from datastruct.Dataset import Dataset
 
 
 def penalty_path(
