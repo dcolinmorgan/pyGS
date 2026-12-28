@@ -6,7 +6,7 @@ pyGS provides a unified framework for inferring gene regulatory networks from ex
 
 ## Features
 
-- **20+ inference methods** — from Lasso to NOTEARS to DAG-GNN
+- **20+ inference methods** — from Lasso to NOTEARS to DAG-GNN, plus ReguWeave
 - **Unified API** — `method.fit(X)` returns `InferenceResult` for every algorithm
 - **NestBoot FDR control** — bootstrap aggregation with false discovery rate thresholding
 - **Benchmarking suite** — synthetic data generation, AUROC/AUPR evaluation

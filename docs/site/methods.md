@@ -15,6 +15,7 @@ All methods implement the unified `InferenceMethod.fit(X) -> InferenceResult` in
 | Partial Correlation | `partial_correlation` | Correlation | No | — | Undirected Gaussian |
 | CLR | `clr` | Information theory | No | — | Mutual information + z-score |
 | Z-score | `zscore` | Perturbation | Yes | — | DREAM/GeneSPIDER perturbation z-scores |
+| ReguWeave | `reguweave` | Amortized GRN | Yes | `[reguweave]` / MLX | Zero-shot directed GRN from `(Y, P)` or expression alone |
 | Graphical Lasso | `graphical_lasso` | Graphical model | No | — | Sparse precision matrix |
 | GLASSO+StARS | `glasso_stars` | Graphical model | No | — | Auto-tuned graphical lasso |
 | Neighborhood Selection | `neighborhood_selection` | Graphical model | No | — | Meinshausen-Bühlmann |

@@ -18,6 +18,7 @@ pip install pyGS[netzoo]    # PANDA (netZooPy)
 pip install pyGS[scenic]    # SCENIC+
 pip install pyGS[causal]    # PC, FCI (causal-learn)
 pip install pyGS[deep]      # DAG-GNN (torch)
+pip install pyGS[reguweave] # ReguWeave / MLX on Apple Silicon
 ```
 
 Requires Python ≥ 3.12.
@@ -142,9 +143,18 @@ All sparselink methods implement `InferenceMethod.fit(X) -> InferenceResult`.
 | Integrative GRN | PANDA (netZooPy) |
 | Multi-omic GRN | SCENIC+ |
 | Perturbation | Z-score (DREAM / GeneSPIDER; in the fast benchmark tier) |
+| Amortized GRN | ReguWeave (`reguweave`; optional MLX) |
 
 pyGS methods accept `Dataset` objects (with perturbation matrix P) and are available
 in the interactive CLI and benchmarks. Install extras: `pip install pyGS[netzoo]` or `pip install pyGS[scenic]`.
+
+ReguWeave is the amortized 2D alternating-attention GRN model from
+[sparselink](https://github.com/graffold/sparselink) (`sparselink.avici_grn`).
+It returns a directed GeneSPIDER matrix `A[target, regulator]` and accepts
+perturbation-conditioned `(Y, P)` or expression-only (`P=None`) inputs.
+Inference needs a trained v3 `best_combo` checkpoint and Apple MLX
+(`pip install 'sparselink[mlx]'`). See the ReguWeave preprint for the model
+description. `mlx` stays optional so Linux/CPU installs and CI keep working.
 
 ## Project Structure
 
