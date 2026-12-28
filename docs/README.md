@@ -12,6 +12,7 @@ uv pip install -e ".[netzoo]"     # PANDA (netZooPy)
 uv pip install -e ".[scenic]"    # SCENIC+ (pycisTopic)
 uv pip install -e ".[causal]"    # PC, FCI (causal-learn)
 uv pip install -e ".[deep]"      # DAG-GNN (torch)
+uv pip install -e ".[reguweave]" # ReguWeave (Apple MLX)
 ```
 
 sparselink (21 inference methods) is installed automatically from [PyPI](https://pypi.org/project/sparselink/).
@@ -70,8 +71,14 @@ pygs-tui bench-gs
 | Perturbation-response | SINCERITIES, DSPIN |
 | Time-series GRN | GRISLI, LEAP |
 | Prior-guided | Prior-LASSO |
+| Amortized GRN | ReguWeave (`sparselink.avici_grn`, optional MLX) |
 
 pyGS methods are auto-discovered — just drop a `.py` in `src/methods/`.
+
+ReguWeave wraps the amortized 2D alternating-attention transformer in
+[graffold/sparselink](https://github.com/graffold/sparselink). Pass a v3
+`best_combo` checkpoint and install `sparselink[mlx]` on Apple Silicon.
+`P=None` runs expression-only inference.
 
 ## Features
 

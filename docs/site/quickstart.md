@@ -19,6 +19,7 @@ Optional extras:
 ```bash
 uv pip install -e "sparselink/[causal]"   # PC, FCI
 uv pip install -e "sparselink/[deep]"     # DAG-GNN (torch)
+uv pip install -e ".[reguweave]"          # ReguWeave (Apple MLX)
 ```
 
 Verify the install:

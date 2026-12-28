@@ -416,6 +416,7 @@ def _cmd_methods(args: argparse.Namespace) -> None:
     for m in sorted(list_methods()):
         t.add_row(m, METHOD_CATEGORIES.get(m, ""))
     t.add_row("zscore", "perturbation z-score")
+    t.add_row("reguweave", "amortized 2D GRN transformer (optional MLX)")
     console.print(t)
     from bench.genespider import tier_listing
 
@@ -474,12 +475,22 @@ def _cmd_infer(args: argparse.Namespace) -> None:
         )
     console.print(f"  [{TEAL}]Method[/]  {args.method}")
 
-    method = get_method(args.method)
-    fit_P = design_targets(args.method, P)
-    with console.status(f"[{TEAL}]Running {args.method}...[/]"):
-        result = method().fit(X, fit_P)
+    result = None
+    if args.method == "reguweave":
+        from datastruct.Dataset import Dataset
+        from methods.reguweave import ReguWeave
 
-    adj = result.adjacency_matrix
+        dataset = Dataset()
+        dataset._Y = X.T
+        dataset._P = None if P is None else P.T
+        with console.status(f"[{TEAL}]Running {args.method}...[/]"):
+            adj, _ = ReguWeave(dataset)
+    else:
+        method = get_method(args.method)
+        fit_P = design_targets(args.method, P)
+        with console.status(f"[{TEAL}]Running {args.method}...[/]"):
+            result = method().fit(X, fit_P)
+        adj = result.adjacency_matrix
 
     # Apply direction inference if requested
     if getattr(args, "directed", False):
@@ -493,7 +504,7 @@ def _cmd_infer(args: argparse.Namespace) -> None:
     # Top edges
     edges = (
         result.edge_list
-        if hasattr(result, "edge_list") and result.edge_list
+        if result is not None and hasattr(result, "edge_list") and result.edge_list
         else []
     )
     if not edges:
@@ -1315,6 +1326,12 @@ def _run_nestboot_on_gs(
                 adj, _ = LSCO(dataset, threshold_range=zeta)
             return np.asarray(adj, dtype=float)
 
+        if method_name == "reguweave":
+            from methods.reguweave import ReguWeave
+
+            adj, _ = ReguWeave(dataset)
+            return np.asarray(adj, dtype=float)
+
         if method_name in PYGS_METHODS:
             # Use SCENIC+ directly — returns 3D with threshold_range
             from methods.scenicplus import SCENICPLUS
@@ -1690,7 +1707,7 @@ def _cmd_nestboot(args: argparse.Namespace) -> None:
             f"from {zeta[0]:.3g} to {zeta[-1]:.3g}"
         )
 
-    method_cls = get_method(method_name)
+    method_cls = None if method_name == "reguweave" else get_method(method_name)
 
     # GeneSPIDER's NestBoot LSCO (rawZeta = 1) cuts |coefficient| <= zeta on Y
     # rescaled to [-1, 1] over the whole matrix, so a zeta grid means the same
@@ -1760,6 +1777,10 @@ def _cmd_nestboot(args: argparse.Namespace) -> None:
                 return penalty_path(X, X if fit_P is None else fit_P, zeta, l1_ratio)
             if l1 is not None:
                 adj = penalty_path(X, X if fit_P is None else fit_P, single, l1)[:, :, 0]
+            elif method_name == "reguweave":
+                from methods.reguweave import ReguWeave
+
+                adj, _ = ReguWeave(dataset)
             else:
                 adj = method_cls(**fit_kwargs).fit(X, fit_P).adjacency_matrix
         # A dense fit is scored by which links pass each cutoff. --zeta supplies
@@ -2380,6 +2401,13 @@ def _infer_from_genespider(preset: argparse.Namespace | None = None) -> None:
                             adj_raw, _ = PANDA(dataset=data_obj, var_names=gene_names)
                             adj = np.abs(adj_raw)
                             np.fill_diagonal(adj, 0.0)
+                        elif method_name == "reguweave":
+                            from methods.reguweave import ReguWeave
+                            adj, _ = ReguWeave(data_obj)
+                            np.fill_diagonal(adj, 0.0)
+                        elif method_name == "zscore":
+                            from methods.zscore import ZScore
+                            adj, _ = ZScore(data_obj)
                     elif method_name in ALPHA_SWEEP:
                         method_cls = get_method(method_name)
                         param = ALPHA_SWEEP[method_name]
@@ -2581,13 +2609,20 @@ def _report_inference(method: str, drawn: dict[str, Any]) -> np.ndarray:
     expression = drawn["X"]
     design = design_targets(method, drawn["P"].T)
     n_genes = network.shape[0]
-    method_cls = get_method(method) if method != "zscore" else None
+    method_cls = get_method(method) if method not in {"zscore", "reguweave"} else None
     with console.status(f"[{TEAL}]Running {method}...[/]"):
         if method == "zscore":
             dataset = Dataset()
             dataset._Y = drawn["Y"]
             dataset._P = drawn["P"]
             adj, _ = ZScore(dataset)
+        elif method == "reguweave":
+            from methods.reguweave import ReguWeave
+
+            dataset = Dataset()
+            dataset._Y = drawn["Y"]
+            dataset._P = drawn["P"]
+            adj, _ = ReguWeave(dataset)
         elif method in ALPHA_SWEEP:
             from sklearn.metrics import roc_auc_score
 

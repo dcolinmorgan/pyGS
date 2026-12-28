@@ -4,6 +4,7 @@ from .clr import CLR
 from .genie3 import GENIE3
 from .lasso import Lasso
 from .lsco import LSCO
+from .reguweave import ReguWeave
 from .tigress import TIGRESS
 from .zscore import ZScore
 
@@ -50,6 +51,7 @@ def run(
             "genie3": GENIE3,
             "tigress": TIGRESS,
             "zscore": ZScore,
+            "reguweave": ReguWeave,
         }
         if SCENICPLUS is not None:
             method_map["scenicplus"] = SCENICPLUS
@@ -80,4 +82,15 @@ def run(
         return method(dataset, **kwargs)
 
 
-__all__ = ["Lasso", "LSCO", "CLR", "GENIE3", "TIGRESS", "ZScore", "SCENICPLUS", "PANDA", "run"]
+__all__ = [
+    "Lasso",
+    "LSCO",
+    "CLR",
+    "GENIE3",
+    "TIGRESS",
+    "ZScore",
+    "ReguWeave",
+    "SCENICPLUS",
+    "PANDA",
+    "run",
+]

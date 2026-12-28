@@ -154,7 +154,7 @@ def _methods(args: argparse.Namespace) -> list[str]:
         getattr(args, "methods", None),
     )
     registered = set(list_methods())
-    return [name for name in names if name in registered or name == "zscore"]
+    return [name for name in names if name in registered or name in {"zscore", "reguweave"}]
 
 
 def use_nestboot(args: argparse.Namespace) -> bool:
@@ -263,6 +263,10 @@ def infer_stack(
         from methods.zscore import ZScore
 
         stack, used = ZScore(dataset)
+    elif method_name == "reguweave":
+        from methods.reguweave import ReguWeave
+
+        stack, used = ReguWeave(dataset)
     else:
         from sparselink import get_method
 

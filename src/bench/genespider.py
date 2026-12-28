@@ -55,7 +55,8 @@ TIERS: dict[str, list[str]] = {
 
 # Methods handled by pyGS directly (not sparselink).
 # zscore is the perturbation Z-score GRN method (DREAM / GeneSPIDER).
-PYGS_METHODS: set[str] = {"scenicplus", "panda", "zscore"}
+# reguweave is the amortized 2D transformer (optional MLX / sparselink.avici_grn).
+PYGS_METHODS: set[str] = {"scenicplus", "panda", "zscore", "reguweave"}
 
 
 def tier_listing() -> str:
@@ -424,6 +425,15 @@ def _fit_pygs_method(method_name: str, X: np.ndarray, A_true: np.ndarray, P: np.
             warnings.simplefilter("ignore")
             adj, _ = ZScore(data_obj)
         elapsed = time.perf_counter() - t0
+        return np.asarray(adj, dtype=float), elapsed
+    elif method_name == "reguweave":
+        from methods.reguweave import ReguWeave
+        t0 = time.perf_counter()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            adj, _ = ReguWeave(data_obj)
+        elapsed = time.perf_counter() - t0
+        np.fill_diagonal(adj, 0.0)
         return np.asarray(adj, dtype=float), elapsed
     else:
         raise ValueError(f"Unknown pyGS method: {method_name}")
